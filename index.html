@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Welcome to oms calculator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ═══════════ ANIMATED BACKGROUND ═══════════ -->
+  <div class="bg">
+    <div class="grid-lines"></div>
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+    <div class="blob b4"></div>
+  </div>
+
+ <!-- ═══════════ CALCULATOR ═══════════ -->
+  <div class="wrap">
+
+    <!-- Title -->
+    <div class="title-bar">Welcome to oms calculator</div>
+
+    <!-- Card -->
+    <div class="calc-card">
+
+      <!-- Display -->
+      <div class="display">
+        <div id="expr"></div>
+        <div id="screen">0</div>
+      </div>
+
+      <!-- Button Grid -->
+      <div class="btn-grid">
+
+        <!-- ROW 1 -->
+        <button class="btn fn"     id="bAC"  onclick="pressAC()">AC</button>
+        <button class="btn fn"     id="bDEL" onclick="pressDEL()">&#8592;</button>
+        <button class="btn fn"     id="bPCT" onclick="pressPCT()">%</button>
+        <button class="btn op div" id="bDIV" onclick="pressOP('/')">÷</button>
+
+        <!-- ROW 2 -->
+        <button class="btn num" onclick="pressNum('7')">7</button>
+        <button class="btn num" onclick="pressNum('8')">8</button>
+        <button class="btn num" onclick="pressNum('9')">9</button>
+        <button class="btn op mul" id="bMUL" onclick="pressOP('*')">×</button>
+
+        <!-- ROW 3 -->
+        <button class="btn num" onclick="pressNum('4')">4</button>
+        <button class="btn num" onclick="pressNum('5')">5</button>
+        <button class="btn num" onclick="pressNum('6')">6</button>
+        <button class="btn op sub" id="bSUB" onclick="pressOP('-')">−</button>
+
+        <!-- ROW 4 -->
+        <button class="btn num" onclick="pressNum('1')">1</button>
+        <button class="btn num" onclick="pressNum('2')">2</button>
+        <button class="btn num" onclick="pressNum('3')">3</button>
+        <button class="btn op add" id="bADD" onclick="pressOP('+')">+</button>
+
+        <!-- ROW 5 -->
+        <button class="btn num" onclick="pressNum('0')">0</button>
+        <button class="btn num" onclick="pressNum('00')">00</button>
+        <button class="btn num" onclick="pressDOT()">.</button>
+        <button class="btn op eq"  onclick="pressEQ()">=</button>
+
+      </div><!-- /btn-grid -->
+
+    </div><!-- /calc-card -->
+  </div><!-- /wrap -->
+
+  <!-- ═══════════ JAVASCRIPT ═══════════ -->
+  <script>
+
+    /* ── State variables ─────────────────────────── */
+    var display   = '0';   // number shown on screen
+    var firstNum  = '';    // first number stored
+    var operator  = '';    // current operator: + - * /
+    var waitNew   = false; // waiting for next number after operator
+    var justEqual = false; // just pressed equals
+
+    /* ── DOM elements ────────────────────────────── */
+    var screen = document.getElementById('screen');
+    var exprEl = document.getElementById('expr');
+
+    /* ── Update the display screen ───────────────── */
+    function updateScreen() {
+      var txt = display;
+
+      /* Shorten very long numbers */
+      if (txt !== 'Error' && txt.replace('-','').replace('.','').length > 11) {
+        var f = parseFloat(txt);
+        if (!isNaN(f)) txt = parseFloat(f.toPrecision(9)).toString();
+      }
+
+      screen.textContent = txt;
+
+      /* Auto shrink font for long numbers */
+      if (txt === 'Error') {
+        screen.style.color    = '#f87171';
+        screen.style.fontSize = '34px';
+      } else {
+        screen.style.color    = '#ffffff';
+        screen.style.fontSize =
+          txt.length > 10 ? '28px' :
+          txt.length > 7  ? '38px' :
+          txt.length > 5  ? '46px' : '54px';
+      }
+
+      /* Highlight the active operator button */
+      var map = { '/':'bDIV', '*':'bMUL', '-':'bSUB', '+':'bADD' };
+      Object.keys(map).forEach(function(op) {
+        var btn = document.getElementById(map[op]);
+        if (btn) btn.classList.toggle('active-op', operator === op && waitNew);
+      });
+    }
+
+    /* ── Pop animation on result ─────────────────── */
+    function popAnim() {
+      screen.classList.remove('pop');
+      void screen.offsetWidth;
+      screen.classList.add('pop');
+      screen.addEventListener('animationend', function () {
+        screen.classList.remove('pop');
+      }, { once: true });
+    }
+
+    /* ── NUMBER button ───────────────────────────── */
+    function pressNum(n) {
+      if (display === 'Error') { display = '0'; }
+
+      if (justEqual) {
+        /* Start fresh after = */
+        display   = (n === '00') ? '0' : n;
+        exprEl.textContent = '';
+        operator  = '';
+        firstNum  = '';
+        justEqual = false;
+        waitNew   = false;
+        updateScreen(); return;
+      }
+
+      if (waitNew) {
+        /* First digit after operator */
+        display = (n === '00') ? '0' : n;
+        waitNew = false;
+        updateScreen(); return;
+      }
+
+      /* Append digit normally */
+      if (display === '0' && n !== '00') {
+        display = n;
+      } else if (n === '00' && display === '0') {
+        /* Stay as 0 */
+      } else {
+        if (display.replace('-','').replace('.','').length < 12) {
+          display += n;
+        }
+      }
+      updateScreen();
+    }
+
+    /* ── DECIMAL button ──────────────────────────── */
+    function pressDOT() {
+      if (display === 'Error') { display = '0'; }
+
+      if (justEqual) {
+        display = '0.';
+        exprEl.textContent = '';
+        operator = ''; firstNum = '';
+        justEqual = false; waitNew = false;
+        updateScreen(); return;
+      }
+      if (waitNew) {
+        display = '0.';
+        waitNew = false;
+        updateScreen(); return;
+      }
+      if (display.indexOf('.') === -1) {
+        display += '.';
+      }
+      updateScreen();
+    }
+
+    /* ── OPERATOR button ( + - * / ) ─────────────── */
+    function pressOP(op) {
+      if (display === 'Error') return;
+      justEqual = false;
+
+      /* Just swap operator if waiting for next number */
+      if (waitNew) {
+        operator = op;
+        exprEl.textContent = firstNum + ' ' + opSymbol(op);
+        updateScreen(); return;
+      }
+
+      /* Compute chained operation first */
+      if (operator !== '' && firstNum !== '') {
+        var result = compute(parseFloat(firstNum), parseFloat(display), operator);
+        if (result === null) { showError(); return; }
+        display = cleanNum(result);
+        popAnim();
+      }
+
+      firstNum = display;
+      operator = op;
+      waitNew  = true;
+      exprEl.textContent = firstNum + ' ' + opSymbol(op);
+      updateScreen();
+    }
+
+    /* ── EQUALS button ───────────────────────────── */
+    function pressEQ() {
+      if (operator === '' || firstNum === '') return;
+      if (display === 'Error') return;
+
+      var a      = parseFloat(firstNum);
+      var b      = parseFloat(display);
+      var expr   = firstNum + ' ' + opSymbol(operator) + ' ' + display;
+      var result = compute(a, b, operator);
+
+      if (result === null) { showError(); return; }
+
+      var res            = cleanNum(result);
+      exprEl.textContent = expr + ' =';
+      display            = res;
+      firstNum           = '';
+      operator           = '';
+      justEqual          = true;
+      waitNew            = false;
+
+      popAnim();
+      updateScreen();
+    }
+
+    /* ── PERCENT button ──────────────────────────── */
+    function pressPCT() {
+      if (display === 'Error') return;
+      var n = parseFloat(display);
+      if (isNaN(n)) return;
+
+      if (operator !== '' && firstNum !== '') {
+        display = cleanNum(parseFloat(firstNum) * n / 100);
+      } else {
+        display = cleanNum(n / 100);
+      }
+      updateScreen();
+    }
+
+    /* ── DELETE button (backspace) ───────────────── */
+    function pressDEL() {
+      if (justEqual || display === 'Error') {
+        pressAC(); return;
+      }
+      if (display.length <= 1 ||
+         (display.length === 2 && display.charAt(0) === '-')) {
+        display = '0';
+      } else {
+        display = display.slice(0, -1);
+      }
+      updateScreen();
+    }
+
+    /* ── AC button (clear all) ───────────────────── */
+    function pressAC() {
+      display   = '0';
+      firstNum  = '';
+      operator  = '';
+      waitNew   = false;
+      justEqual = false;
+      exprEl.textContent = '';
+      popAnim();
+      updateScreen();
+    }
+
+    /* ── Arithmetic engine ───────────────────────── */
+    function compute(a, b, op) {
+      if (isNaN(a) || isNaN(b)) return null;
+      if (op === '+') return a + b;
+      if (op === '-') return a - b;
+      if (op === '*') return a * b;
+      if (op === '/') { if (b === 0) return null; return a / b; }
+      return null;
+    }
+
+    /* ── Format result (kill floating-point noise) ── */
+    function cleanNum(n) {
+      if (!isFinite(n)) return 'Error';
+      var r = parseFloat(n.toPrecision(10));
+      return Number.isInteger(r) ? String(r) : String(parseFloat(r.toFixed(10)));
+    }
+
+    /* ── Operator display symbol ─────────────────── */
+    function opSymbol(op) {
+      if (op === '/') return '÷';
+      if (op === '*') return '×';
+      if (op === '-') return '−';
+      return op;
+    }
+
+    /* ── Show error ──────────────────────────────── */
+    function showError() {
+      display   = 'Error';
+      firstNum  = '';
+      operator  = '';
+      justEqual = true;
+      waitNew   = false;
+      exprEl.textContent = 'Cannot divide by zero';
+      updateScreen();
+    }
+
+    /* ── Keyboard support ────────────────────────── */
+    document.addEventListener('keydown', function (e) {
+      if (e.key >= '0' && e.key <= '9') { pressNum(e.key); return; }
+      if (e.key === '.')         { pressDOT();      return; }
+      if (e.key === '+')         { pressOP('+');    return; }
+      if (e.key === '-')         { pressOP('-');    return; }
+      if (e.key === '*')         { pressOP('*');    return; }
+      if (e.key === '/') { e.preventDefault(); pressOP('/'); return; }
+      if (e.key === 'Enter' || e.key === '=') { pressEQ();   return; }
+      if (e.key === 'Backspace') { pressDEL();      return; }
+      if (e.key === 'Escape' || e.key === 'Delete') { pressAC(); return; }
+      if (e.key === '%')         { pressPCT();      return; }
+    });
+
+    /* ── Init ────────────────────────────────────── */
+    updateScreen();
+
+  </script>
+</body>
+</html>
